@@ -34,6 +34,6 @@ func (c Client) Send(p Packet) (err error) {
 			return err
 		}
 	}
-	err = wsutil.WriteServerMessage(c.conn, ws.OpBinary, msg)
+	err = wsutil.WriteClientMessage(c.conn, ws.OpBinary, msg)
 	return err
 }

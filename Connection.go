@@ -9,12 +9,12 @@ import (
 
 type Connection struct {
 	conn    net.Conn
-	serv    Server
+	serv    *Server
 	pBuffer []byte
 	pIdx    int
 }
 
-func NewConnection(conn net.Conn, serv Server) *Connection {
+func NewConnection(conn net.Conn, serv *Server) *Connection {
 	c := new(Connection)
 	c.conn = conn
 	c.serv = serv
@@ -36,14 +36,18 @@ func (c Connection) Write(p Packet) (err error) {
 
 func (c Connection) Close() error {
 	// remove from server list
+	c.serv.connMutex.Lock()
 	conns := c.serv.connections
 	for i, conn := range conns {
 		if c.conn == conn.conn {
 			n := len(conns) - 1
 			conns[i] = conns[n]
 			c.serv.connections = conns[:n]
+			break
 		}
 	}
+	c.serv.connMutex.Unlock()
+
 	if c.serv.disconnectHandler != nil {
 		c.serv.disconnectHandler(c)
 	}

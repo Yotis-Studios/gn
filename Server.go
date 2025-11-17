@@ -3,6 +3,7 @@ package gn
 import (
 	"encoding/binary"
 	"net/http"
+	"sync"
 
 	"github.com/gobwas/ws"
 	"github.com/gobwas/ws/wsutil"
@@ -17,6 +18,7 @@ type CloseHandler func(Server)
 
 type Server struct {
 	connections       []*Connection
+	connMutex         sync.RWMutex
 	serv              *http.Server
 	port              string
 	readyHandler      ReadyHandler
@@ -38,8 +40,10 @@ func (s *Server) Listen(port string) error {
 			return
 		}
 		// add new connection to list
-		c := NewConnection(conn, *s)
+		c := NewConnection(conn, s)
+		s.connMutex.Lock()
 		s.connections = append(s.connections, c)
+		s.connMutex.Unlock()
 		// call connect handler
 		if s.connectHandler != nil {
 			s.connectHandler(*c)
@@ -123,8 +127,14 @@ func (s *Server) Listen(port string) error {
 }
 
 func (s Server) Broadcast(p Packet) error {
+	// get a snapshot of connections while holding read lock
+	s.connMutex.RLock()
+	conns := make([]*Connection, len(s.connections))
+	copy(conns, s.connections)
+	s.connMutex.RUnlock()
+
 	// loop through all connections and send message
-	for _, c := range s.connections {
+	for _, c := range conns {
 		err := c.Write(p)
 		if err != nil {
 			return err
@@ -134,8 +144,14 @@ func (s Server) Broadcast(p Packet) error {
 }
 
 func (s Server) Close() {
+	// get a snapshot of connections while holding read lock
+	s.connMutex.RLock()
+	conns := make([]*Connection, len(s.connections))
+	copy(conns, s.connections)
+	s.connMutex.RUnlock()
+
 	// loop through all connections and close
-	for _, c := range s.connections {
+	for _, c := range conns {
 		c.conn.Close()
 	}
 	// close server

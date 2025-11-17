@@ -1,7 +1,7 @@
 package gn
 
 type ServerError struct {
-	err  error
-	conn *Connection
-	serv *Server
+	Err  error
+	Conn *Connection
+	Serv *Server
 }
